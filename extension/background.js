@@ -90,6 +90,32 @@ function aiEndpoint(baseUrl) {
 }
 
 class AiFormatError extends Error {}
+class AiHttpError extends Error {
+  constructor(status, body, retryAfter) {
+    super('AI http ' + status + (body ? ' ' + body.slice(0, 180) : ''));
+    this.name = 'AiHttpError';
+    this.status = status;
+    this.body = body;
+    this.retryAfter = retryAfter;
+  }
+}
+
+const AI_RETRY_STATUSES = new Set([429, 500, 502, 503, 504]);
+const AI_MAX_ATTEMPTS = 4;
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function friendlyAiError(e) {
+  if (!(e instanceof AiHttpError)) return e.message || String(e);
+  if (e.status === 402) return 'AI 账户余额不足，请到服务商平台充值后重试（API Key 本身有效）';
+  if (e.status === 401 || e.status === 403) return 'AI 鉴权失败，请检查 API Key、权限和项目设置';
+  if (e.status === 429) return 'AI 请求过于频繁，已自动重试仍被限流，请稍后再试';
+  if (e.status === 503) return 'AI 模型当前繁忙，已自动重试仍失败，请稍后再试或切换到其他可用模型';
+  if (e.status >= 500) return 'AI 服务暂时不可用（HTTP ' + e.status + '），已自动重试，请稍后再试';
+  return 'AI 请求失败（HTTP ' + e.status + '），请检查 Base URL、模型名和账号配置';
+}
 
 function parseAiArray(content) {
   let s = String(content || '').trim();
@@ -121,32 +147,58 @@ async function aiRequest(texts, sl, tl, cfg) {
     'You are a professional subtitle translator. Translate each line from ' + src + ' to ' + dst + '. ' +
     'Return ONLY a valid JSON array of strings, with the same length and order as the input. ' +
     'Use natural, concise subtitle wording. Do not explain, do not add line breaks.';
-  const res = await fetch(aiEndpoint(cfg.baseUrl), {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: 'Bearer ' + cfg.apiKey
-    },
-    body: JSON.stringify({
-      model: cfg.model,
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: JSON.stringify(texts) }
-      ],
-      temperature: 0.2,
-      stream: false
-    })
+  const requestBody = JSON.stringify({
+    model: cfg.model,
+    messages: [
+      { role: 'system', content: system },
+      { role: 'user', content: JSON.stringify(texts) }
+    ],
+    temperature: 0.2,
+    stream: false
   });
-  if (!res.ok) {
+
+  let lastError = null;
+  for (let attempt = 1; attempt <= AI_MAX_ATTEMPTS; attempt++) {
+    let res;
+    try {
+      res = await fetch(aiEndpoint(cfg.baseUrl), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + cfg.apiKey
+        },
+        body: requestBody
+      });
+    } catch (e) {
+      lastError = e;
+      if (attempt < AI_MAX_ATTEMPTS) {
+        await sleep(600 * attempt);
+        continue;
+      }
+      throw new Error('AI 网络连接失败，请检查网络、代理和 Base URL 后重试');
+    }
+
+    if (res.ok) {
+      const data = await res.json().catch(() => {
+        throw new AiFormatError('AI 返回的不是有效 JSON');
+      });
+      const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+      if (!content) throw new Error('AI 返回内容为空');
+      const arr = parseAiArray(content);
+      if (arr.length !== texts.length) throw new AiFormatError('AI 返回条数不匹配');
+      return arr;
+    }
+
     const body = await res.text().catch(() => '');
-    throw new Error('AI http ' + res.status + (body ? ' ' + body.slice(0, 180) : ''));
+    const retryAfter = Number(res.headers && res.headers.get && res.headers.get('retry-after')) || 0;
+    lastError = new AiHttpError(res.status, body, retryAfter);
+    if (!AI_RETRY_STATUSES.has(res.status) || attempt === AI_MAX_ATTEMPTS) {
+      throw new Error(friendlyAiError(lastError));
+    }
+    const delay = Math.min(Math.max(retryAfter * 1000, 600 * attempt), 5000);
+    await sleep(delay);
   }
-  const data = await res.json();
-  const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-  if (!content) throw new Error('AI 返回内容为空');
-  const arr = parseAiArray(content);
-  if (arr.length !== texts.length) throw new AiFormatError('AI 返回条数不匹配');
-  return arr;
+  throw new Error(friendlyAiError(lastError));
 }
 
 async function aiTranslate(texts, sl, tl) {

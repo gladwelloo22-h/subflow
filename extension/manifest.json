@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SubFlow 双语字幕",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "自动识别视频字幕语言并翻译成中文、日语等多种语言，支持原文与译文对照、自定义排版和本地缓存。",
   "permissions": ["storage", "activeTab"],
   "host_permissions": ["<all_urls>"],

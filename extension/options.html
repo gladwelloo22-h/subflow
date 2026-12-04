@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SubFlow 设置</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 20px 60px; background: #12141a; color: #e8ecf1;
+    font: 14px/1.6 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
+  .lead { color: #8b94a3; margin-bottom: 24px; }
+  section {
+    background: #191c23; border: 1px solid rgba(255,255,255,.07);
+    border-radius: 12px; padding: 6px 18px; margin-bottom: 16px;
+  }
+  h2 { font-size: 13px; color: #8b94a3; font-weight: 600; margin: 16px 0 4px; letter-spacing: .4px; }
+  .row {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 12px 0; border-top: 1px solid rgba(255,255,255,.06);
+  }
+  .row:first-of-type { border-top: none; }
+  .name { color: #dfe4ec; }
+  .desc { color: #7b8494; font-size: 12px; margin-top: 2px; }
+  input[type=range] { width: 180px; accent-color: #4f8ef7; }
+  input[type=text] {
+    width: 250px; padding: 7px 10px; border-radius: 7px;
+    background: #22252c; color: #e8ecf1; border: 1px solid rgba(255,255,255,.12);
+    font: 12px/1.4 "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  input[type=text]:focus { outline: none; border-color: #4f8ef7; }
+  .preview {
+    margin: 12px 0 4px; padding: 26px 16px; border-radius: 10px;
+    background: linear-gradient(135deg, #263445, #10151d 70%);
+    border: 1px solid rgba(255,255,255,.08); overflow: hidden;
+  }
+  .preview-box {
+    display: flex; flex-direction: column; align-items: center;
+    width: max-content; max-width: 100%; margin: 0 auto;
+    font-size: 22px; line-height: 1.32;
+  }
+  .preview-line {
+    display: block; width: fit-content; max-width: 100%;
+    padding: .16em .55em; border-radius: .22em;
+    background: rgba(0,0,0,.55); text-shadow: 0 1px 2px rgba(0,0,0,.9);
+    word-break: break-word; white-space: pre-wrap;
+  }
+  .preview-zh { order: 0; font-size: 1em; font-weight: 600; color: #fff; }
+  .preview-en { order: 1; font-size: .78em; color: #d7e0ea; }
+  input[type=color] {
+    width: 44px; height: 28px; padding: 0; border: 1px solid rgba(255,255,255,.14);
+    border-radius: 6px; background: none; cursor: pointer;
+  }
+  select {
+    background: #22252c; color: #e8ecf1; border: 1px solid rgba(255,255,255,.12);
+    border-radius: 7px; padding: 6px 10px; font: inherit; font-size: 13px;
+  }
+  .switch { position: relative; width: 40px; height: 22px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; cursor: pointer; border-radius: 22px;
+    background: #3a3f4a; transition: background .2s;
+  }
+  .slider::before {
+    content: ""; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px;
+    background: #fff; border-radius: 50%; transition: transform .2s;
+  }
+  .switch input:checked + .slider { background: #4f8ef7; }
+  .switch input:checked + .slider::before { transform: translateX(18px); }
+  .val { color: #8b94a3; font-size: 12px; min-width: 44px; text-align: right; }
+  .ctl { display: flex; align-items: center; gap: 10px; flex: none; }
+  .btn {
+    padding: 8px 14px; border-radius: 7px; cursor: pointer; font: inherit; font-size: 13px;
+    background: #22252c; color: #d5dbe4; border: 1px solid rgba(255,255,255,.12);
+  }
+  .btn:hover { background: #2a2e37; }
+  .saved { color: #4f8ef7; font-size: 12px; margin-left: 10px; opacity: 0; transition: opacity .2s; }
+  .saved.on { opacity: 1; }
+  .note { color: #6f7888; font-size: 12px; line-height: 1.7; padding: 4px 0 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>SubFlow 双语字幕</h1>
+  <div class="lead">英文视频自动中英对照。所有设置即时生效并同步到你的浏览器账号。</div>
+
+  <section>
+    <h2>显示</h2>
+    <div class="row">
+      <div><div class="name">启用字幕</div><div class="desc">关掉后视频上不再叠加任何字幕</div></div>
+      <label class="switch"><input type="checkbox" data-k="enabled"><span class="slider"></span></label>
+    </div>
+    <div class="row">
+      <div><div class="name">显示模式</div><div class="desc">中英双语 / 仅中文 / 仅英文</div></div>
+      <select data-k="mode">
+        <option value="bilingual">中英双语</option>
+        <option value="zh">仅中文</option>
+        <option value="en">仅英文</option>
+      </select>
+    </div>
+    <div class="row">
+      <div><div class="name">字号缩放</div><div class="desc">字幕随视频高度自动等比放大</div></div>
+      <div class="ctl">
+        <input type="range" data-k="fontScale" min="0.6" max="1.8" step="0.05">
+        <span class="val" data-v="fontScale"></span>
+      </div>
+    </div>
+    <div class="row">
+      <div><div class="name">距底部距离</div><div class="desc">百分比，越大越靠上</div></div>
+      <div class="ctl">
+        <input type="range" data-k="bottomOffset" min="0.02" max="0.45" step="0.01">
+        <span class="val" data-v="bottomOffset"></span>
+      </div>
+    </div>
+    <div class="row">
+      <div><div class="name">中文字色</div></div>
+      <input type="color" data-k="zhColor">
+    </div>
+    <div class="row">
+      <div><div class="name">英文字色</div></div>
+      <input type="color" data-k="enColor">
+    </div>
+    <div class="row">
+      <div><div class="name">底衬不透明度</div><div class="desc">0 为纯文字无底衬</div></div>
+      <div class="ctl">
+        <input type="range" data-k="bgOpacity" min="0" max="0.95" step="0.05">
+        <span class="val" data-v="bgOpacity"></span>
+      </div>
+    </div>
+    <div class="row">
+      <div><div class="name">隐藏播放器原生字幕</div><div class="desc">避免和我们的字幕叠在一起</div></div>
+      <label class="switch"><input type="checkbox" data-k="hideNative"><span class="slider"></span></label>
+    </div>
+    <div class="row">
+      <div><div class="name">显示状态提示</div><div class="desc">左下角的加载/完成提示</div></div>
+      <label class="switch"><input type="checkbox" data-k="showToast"><span class="slider"></span></label>
+    </div>
+  </section>
+
+  <section>
+    <h2>字体与排版</h2>
+    <div class="preview">
+      <div class="preview-box" id="previewBox">
+        <div class="preview-line preview-zh" id="previewZh">学习是一个持续的过程</div>
+        <div class="preview-line preview-en" id="previewEn">Learning is a lifelong journey</div>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">中文字体</div>
+        <div class="desc">直接选择即可，预览会实时更新</div>
+      </div>
+      <select data-k="zhFont">
+        <option value="&quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, sans-serif">系统默认（推荐）</option>
+        <option value="&quot;Microsoft YaHei&quot;, &quot;PingFang SC&quot;, sans-serif">微软雅黑</option>
+        <option value="&quot;SimHei&quot;, &quot;Heiti SC&quot;, sans-serif">黑体</option>
+        <option value="&quot;SimSun&quot;, &quot;Songti SC&quot;, serif">宋体</option>
+        <option value="&quot;KaiTi&quot;, &quot;STKaiti&quot;, serif">楷体</option>
+        <option value="&quot;FangSong&quot;, &quot;STFangsong&quot;, serif">仿宋</option>
+        <option value="&quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, sans-serif">思源黑体</option>
+        <option value="&quot;Noto Serif CJK SC&quot;, &quot;Source Han Serif SC&quot;, serif">思源宋体</option>
+      </select>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">英文字体</div>
+        <div class="desc">直接选择即可，预览会实时更新</div>
+      </div>
+      <select data-k="enFont">
+        <option value="&quot;Segoe UI&quot;, &quot;Helvetica Neue&quot;, Arial, sans-serif">系统默认（推荐）</option>
+        <option value="&quot;Segoe UI&quot;, Arial, sans-serif">Segoe UI</option>
+        <option value="Arial, Helvetica, sans-serif">Arial</option>
+        <option value="Georgia, &quot;Times New Roman&quot;, serif">Georgia</option>
+        <option value="&quot;Times New Roman&quot;, Times, serif">Times New Roman</option>
+        <option value="Verdana, Geneva, sans-serif">Verdana</option>
+        <option value="&quot;Trebuchet MS&quot;, Helvetica, sans-serif">Trebuchet MS</option>
+        <option value="Consolas, &quot;Courier New&quot;, monospace">Consolas（等宽）</option>
+      </select>
+    </div>
+    <div class="row">
+      <div><div class="name">中文字号</div><div class="desc">相对基础字号的比例</div></div>
+      <div class="ctl">
+        <input type="range" data-k="zhSize" min="0.6" max="1.8" step="0.02">
+        <span class="val" data-v="zhSize"></span>
+      </div>
+    </div>
+    <div class="row">
+      <div><div class="name">英文字号</div><div class="desc">可独立于中文字号调整</div></div>
+      <div class="ctl">
+        <input type="range" data-k="enSize" min="0.5" max="1.5" step="0.02">
+        <span class="val" data-v="enSize"></span>
+      </div>
+    </div>
+    <div class="row">
+      <div><div class="name">上下顺序</div><div class="desc">哪种语言显示在上面</div></div>
+      <select data-k="lineOrder">
+        <option value="zh-top">中文在上，英文在下</option>
+        <option value="en-top">英文在上，中文在下</option>
+      </select>
+    </div>
+    <div class="row">
+      <div><div class="name">对齐方式</div></div>
+      <select data-k="textAlign">
+        <option value="center">居中</option>
+        <option value="left">左对齐</option>
+        <option value="right">右对齐</option>
+      </select>
+    </div>
+    <div class="row">
+      <div><div class="name">两行间距</div><div class="desc">0 为紧凑，数值越大越疏</div></div>
+      <div class="ctl">
+        <input type="range" data-k="lineGap" min="0" max="1" step="0.05">
+        <span class="val" data-v="lineGap"></span>
+      </div>
+    </div>
+    <div class="row">
+      <div><div class="name">行高</div><div class="desc">单行文字的高度，影响两行各自的厚度</div></div>
+      <div class="ctl">
+        <input type="range" data-k="lineHeight" min="1" max="2" step="0.05">
+        <span class="val" data-v="lineHeight"></span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>翻译</h2>
+    <div class="row">
+      <div><div class="name">翻译引擎</div><div class="desc">首选失败时自动降级到另一个</div></div>
+      <select data-k="engine">
+        <option value="google">Google 翻译（免费，推荐）</option>
+        <option value="mymemory">MyMemory（免费，有每日额度）</option>
+      </select>
+    </div>
+    <div class="row">
+      <div><div class="name">源语言</div><div class="desc">视频字幕的语言</div></div>
+      <select data-k="sourceLang">
+        <option value="en">英语</option>
+        <option value="ja">日语</option>
+        <option value="ko">韩语</option>
+        <option value="fr">法语</option>
+        <option value="de">德语</option>
+        <option value="es">西班牙语</option>
+        <option value="ru">俄语</option>
+        <option value="auto">自动检测</option>
+      </select>
+    </div>
+    <div class="row">
+      <div><div class="name">目标语言</div></div>
+      <select data-k="targetLang">
+        <option value="zh-CN">简体中文</option>
+        <option value="zh-TW">繁体中文</option>
+        <option value="en">英语</option>
+        <option value="ja">日语</option>
+      </select>
+    </div>
+    <div class="row">
+      <div>
+        <div class="name">自动字幕智能合并</div>
+        <div class="desc">把 YouTube 自动生成的碎片字幕拼成整句，译文质量明显更好</div>
+      </div>
+      <label class="switch"><input type="checkbox" data-k="smartMerge"><span class="slider"></span></label>
+    </div>
+  </section>
+
+  <section>
+    <h2>缓存</h2>
+    <div class="row">
+      <div>
+        <div class="name">翻译缓存</div>
+        <div class="desc">看过的视频再次打开秒出字幕。当前 <b id="cacheSize">-</b> 条</div>
+      </div>
+      <div class="ctl">
+        <span class="saved" id="saved">已清空</span>
+        <button class="btn" id="clearCache">清空缓存</button>
+      </div>
+    </div>
+    <div class="note">
+      字幕是整条已知的，所以 SubFlow 会在播放前把全部句子一次性翻译完，看的时候零延迟、也不会因为网络抖动漏句。<br>
+      快捷键：<b>Alt+B</b> 开关字幕，<b>Alt+M</b> 切换双语/中文/英文。可在 chrome://extensions/shortcuts 里改键。
+    </div>
+  </section>
+</div>
+<script src="options.js"></script>
+</body>
+</html>

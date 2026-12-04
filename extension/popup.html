@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    width: 320px; margin: 0; padding: 14px;
+    background: #16181d; color: #e8ecf1;
+    font: 13px/1.5 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  h1 { margin: 0 0 2px; font-size: 15px; font-weight: 600; letter-spacing: .2px; }
+  .sub { color: #8b94a3; font-size: 12px; margin-bottom: 12px; }
+  .row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 0; border-top: 1px solid rgba(255,255,255,.07);
+  }
+  .row:first-of-type { border-top: none; }
+  .label { color: #c9d1dc; }
+  .hint { color: #7b8494; font-size: 11px; margin-top: 2px; }
+  .switch { position: relative; width: 40px; height: 22px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; cursor: pointer; border-radius: 22px;
+    background: #3a3f4a; transition: background .2s;
+  }
+  .slider::before {
+    content: ""; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px;
+    background: #fff; border-radius: 50%; transition: transform .2s;
+  }
+  .switch input:checked + .slider { background: #4f8ef7; }
+  .switch input:checked + .slider::before { transform: translateX(18px); }
+  .seg { display: flex; background: #22252c; border-radius: 7px; padding: 2px; gap: 2px; }
+  .seg button {
+    border: none; background: transparent; color: #a9b2c0; cursor: pointer;
+    padding: 5px 11px; border-radius: 5px; font-size: 12px; font-family: inherit;
+  }
+  .seg button.on { background: #4f8ef7; color: #fff; }
+  .seg button:hover:not(.on) { background: rgba(255,255,255,.06); }
+  .status {
+    margin-top: 10px; padding: 9px 10px; border-radius: 8px;
+    background: #1d2027; border: 1px solid rgba(255,255,255,.07);
+    font-size: 12px; color: #b6bfcc;
+  }
+  .status b { color: #e8ecf1; font-weight: 600; }
+  .bar { height: 4px; border-radius: 2px; background: #2b2f38; margin-top: 7px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #4f8ef7; width: 0; transition: width .3s; }
+  .btns { display: flex; gap: 8px; margin-top: 12px; }
+  .btn {
+    flex: 1; padding: 8px 10px; border-radius: 7px; cursor: pointer;
+    background: #22252c; color: #d5dbe4; border: 1px solid rgba(255,255,255,.1);
+    font-size: 12px; font-family: inherit; text-align: center;
+  }
+  .btn:hover { background: #2a2e37; }
+  .keys { margin-top: 10px; color: #6f7888; font-size: 11px; }
+  kbd {
+    background: #22252c; border: 1px solid rgba(255,255,255,.12); border-radius: 4px;
+    padding: 1px 5px; font-size: 10px; font-family: inherit; color: #a9b2c0;
+  }
+</style>
+</head>
+<body>
+  <h1>SubFlow 双语字幕</h1>
+  <div class="sub">英文视频 → 中英对照</div>
+
+  <div class="row">
+    <div>
+      <div class="label">启用字幕</div>
+      <div class="hint">当前页面立即生效</div>
+    </div>
+    <label class="switch"><input type="checkbox" id="enabled"><span class="slider"></span></label>
+  </div>
+
+  <div class="row">
+    <div class="label">显示模式</div>
+    <div class="seg" id="mode">
+      <button data-v="bilingual">双语</button>
+      <button data-v="zh">中文</button>
+      <button data-v="en">英文</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <div>
+      <div class="label">翻译引擎</div>
+      <div class="hint">失败会自动降级到另一个</div>
+    </div>
+    <div class="seg" id="engine">
+      <button data-v="google">Google</button>
+      <button data-v="mymemory">MyMemory</button>
+    </div>
+  </div>
+
+  <div class="status" id="status">检测中…</div>
+
+  <div class="btns">
+    <button class="btn" id="loadFile">载入字幕文件</button>
+    <button class="btn" id="openOptions">更多设置</button>
+  </div>
+  <input type="file" id="file" accept=".srt,.vtt,.json,.xml,.txt" hidden>
+
+  <div class="keys"><kbd>Alt</kbd>+<kbd>B</kbd> 开关字幕　<kbd>Alt</kbd>+<kbd>M</kbd> 切换模式</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

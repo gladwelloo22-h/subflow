@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "SubFlow 双语字幕",
+  "version": "1.2.0",
+  "description": "看英文视频时自动叠加中英双语字幕。抓取页面已有的英文字幕轨，批量预翻译并本地缓存，播放零延迟。",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": ["*://*.youtube.com/*"],
+      "js": ["inject.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "SubFlow 双语字幕",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_page": "options.html",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "commands": {
+    "toggle-subtitles": {
+      "suggested_key": {
+        "default": "Alt+B"
+      },
+      "description": "显示/隐藏双语字幕"
+    },
+    "cycle-mode": {
+      "suggested_key": {
+        "default": "Alt+M"
+      },
+      "description": "切换 双语 / 仅中文 / 仅英文"
+    }
+  }
+}

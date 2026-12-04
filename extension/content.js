@@ -23,14 +23,15 @@
     lineGap: 0.2,
     lineHeight: 1.32,
     textAlign: 'center', // center | left | right
-    engine: 'google',
-    sourceLang: 'en',
+    engine: 'ai',
+    sourceLang: 'auto',
     targetLang: 'zh-CN',
     hideNative: true,
     smartMerge: true,
     showToast: true
   };
 
+  const L = globalThis.SubFlowLangs;
   const IS_YT = /(^|\.)youtube\.com$/.test(location.hostname);
   const IS_BILI = /(^|\.)bilibili\.com$/.test(location.hostname);
 
@@ -57,8 +58,14 @@
 
   chrome.storage.onChanged.addListener((ch, area) => {
     if (area === 'sync' && ch.settings) {
+      const old = settings;
       settings = Object.assign({}, DEFAULTS, ch.settings.newValue || {});
       applySettings();
+      if (['sourceLang', 'targetLang', 'engine'].some((k) => old[k] !== settings[k]) && cues.length) {
+        cues.forEach((c) => { delete c.zh; delete c.failed; });
+        loadedKey = '';
+        maybeLoad();
+      }
     }
   });
 
@@ -225,7 +232,7 @@
           {
             type: 'translate',
             texts,
-            sl: settings.sourceLang,
+            sl: effectiveSourceLang(),
             tl: settings.targetLang,
             engine: settings.engine
           },
@@ -296,6 +303,12 @@
 
   /* ============================ 载入字幕 ============================ */
 
+  let detectedSourceLang = '';
+
+  function effectiveSourceLang() {
+    return L.normalizeLang(settings.sourceLang) || detectedSourceLang || 'auto';
+  }
+
   function loadCues(raw, meta) {
     const token = ++loadToken;
     let list = raw.slice().sort((a, b) => a.start - b.start);
@@ -309,11 +322,11 @@
     stats.failed = 0;
     currentCue = null;
 
+    detectedSourceLang = L.normalizeLang(meta.lang) || L.detectLang(cues.slice(0, 30).map((c) => c.en).join(' '));
     // 源语言已经是目标语言时，直接原样显示，不翻译
-    const noNeed =
-      settings.targetLang.toLowerCase().indexOf('zh') === 0 && /^zh/i.test(meta.lang || '');
+    const noNeed = L.sameLang(effectiveSourceLang(), settings.targetLang);
     if (noNeed) {
-      // 源字幕已经是中文：只显示一行，使用中文字体，避免中英两行重复
+      // 只显示一行，使用译文字体，避免原文与译文重复
       cues.forEach((c) => {
         c.zh = c.en;
         c.en = '';
@@ -346,7 +359,10 @@
 
   function requestYouTubeCaptions() {
     try {
-      window.postMessage({ __subflow: true, dir: 'content', type: 'requestCaptions' }, '*');
+      window.postMessage({
+        __subflow: true, dir: 'content', type: 'requestCaptions',
+        sourceLang: settings.sourceLang, targetLang: settings.targetLang
+      }, '*');
     } catch (e) {
       /* 忽略 */
     }
@@ -359,7 +375,7 @@
       return;
     }
     const p = parseInt(new URLSearchParams(location.search).get('p') || '1', 10);
-    chrome.runtime.sendMessage({ type: 'bilibiliCaptions', bvid: m[1], p }, (resp) => {
+    chrome.runtime.sendMessage({ type: 'bilibiliCaptions', bvid: m[1], p, sourceLang: settings.sourceLang, targetLang: settings.targetLang }, (resp) => {
       if (chrome.runtime.lastError || !resp || !resp.ok || !resp.result) {
         const reason = resp && resp.error ? resp.error : '请求失败';
         toast('SubFlow · ' + reason);
@@ -377,9 +393,7 @@
       (t) => (t.kind === 'subtitles' || t.kind === 'captions') && t.cues && t.cues.length
     );
     if (!tracks.length) return false;
-    const en = tracks.filter((t) => /^en/i.test(t.language || ''));
-    const pool = en.length ? en : tracks;
-    const track = pool.find((t) => !/^zh/i.test(t.language || '')) || pool[0];
+    const track = L.pickTrack(tracks, settings.sourceLang, settings.targetLang);
     const raw = [];
     for (const c of track.cues) {
       const text = cleanText(c.text);
@@ -408,7 +422,7 @@
     if (!tryTextTracks()) {
       setTimeout(() => {
         if (loadedKey === key && !cues.length) {
-          if (!tryTextTracks()) toast('SubFlow · 未找到英文字幕轨，可在插件面板手动载入字幕文件');
+          if (!tryTextTracks()) toast('SubFlow · 未找到字幕轨，可在插件面板手动载入字幕文件');
         }
       }, 1200);
     }
@@ -522,7 +536,8 @@
     ov.box.style.textAlign = settings.textAlign === 'left' ? 'left' : settings.textAlign === 'right' ? 'right' : 'center';
     ov.box.style.alignItems =
       settings.textAlign === 'left' ? 'flex-start' : settings.textAlign === 'right' ? 'flex-end' : 'center';
-    ov.zh.style.fontFamily = safeFont(settings.zhFont, DEFAULTS.zhFont);
+    const targetIsZh = L.normalizeLang(settings.targetLang).indexOf('zh') === 0;
+    ov.zh.style.fontFamily = safeFont(targetIsZh ? settings.zhFont : settings.enFont, DEFAULTS.enFont);
     ov.en.style.fontFamily = safeFont(settings.enFont, DEFAULTS.enFont);
   }
 
@@ -692,6 +707,10 @@
         done: stats.done,
         failed: stats.failed,
         source: sourceLabel,
+        sourceLang: effectiveSourceLang(),
+        targetLang: settings.targetLang,
+        sourceLangName: L.label(effectiveSourceLang()),
+        targetLangName: L.label(settings.targetLang),
         host: location.hostname
       });
       return false;
@@ -707,7 +726,11 @@
         const order = ['bilingual', 'zh', 'en'];
         settings.mode = order[(order.indexOf(settings.mode) + 1) % order.length];
         chrome.storage.sync.set({ settings });
-        const names = { bilingual: '中英双语', zh: '仅中文', en: '仅英文' };
+        const names = {
+          bilingual: '原文 + 译文',
+          zh: '仅译文',
+          en: '仅原文'
+        };
         toast('SubFlow · ' + names[settings.mode]);
       }
       sendResponse({ ok: true, settings });

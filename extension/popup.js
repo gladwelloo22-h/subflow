@@ -14,8 +14,8 @@ const DEFAULTS = {
   lineGap: 0.2,
   lineHeight: 1.32,
   textAlign: 'center',
-  engine: 'google',
-  sourceLang: 'en',
+  engine: 'ai',
+  sourceLang: 'auto',
   targetLang: 'zh-CN',
   hideNative: true,
   smartMerge: true,
@@ -54,11 +54,11 @@ function renderStatus(s) {
     return;
   }
   if (!s.hasVideo) {
-    el.innerHTML = '当前页面没检测到视频<br>打开一个英文视频页面即可自动生效';
+    el.innerHTML = '当前页面没检测到视频<br>打开视频页面即可自动生效';
     return;
   }
   if (!s.cues) {
-    el.innerHTML = '<b>已就绪</b> · 等待字幕轨…<br>若该视频没有英文字幕，可用下方「载入字幕文件」';
+    el.innerHTML = '<b>已就绪</b> · 等待字幕轨…<br>若没有自动字幕，可用下方「载入字幕文件」';
     return;
   }
   const pct = s.total ? Math.round((s.done / s.total) * 100) : 100;
@@ -70,6 +70,7 @@ function renderStatus(s) {
   el.innerHTML =
     `<b>${s.cues}</b> 条字幕 · ${state}` +
     (s.source ? `<br>来源：${s.source}` : '') +
+    (s.sourceLangName ? `<br>${s.sourceLangName} → ${s.targetLangName || '译文'}` : '') +
     `<div class="bar"><i style="width:${pct}%"></i></div>`;
 }
 

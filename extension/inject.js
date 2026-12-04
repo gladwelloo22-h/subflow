@@ -108,12 +108,9 @@
     return Array.isArray(list) ? list : [];
   }
 
+  let captionRequest = {};
   function pickTrack(tracks) {
-    const en = tracks.filter((t) => /^en/i.test(t.languageCode || ''));
-    const pool = en.length ? en : tracks;
-    // 人工字幕优先于自动生成（ASR）
-    const manual = pool.filter((t) => t.kind !== 'asr');
-    return manual[0] || pool[0] || null;
+    return globalThis.SubFlowLangs.pickTrack(tracks, captionRequest.sourceLang, captionRequest.targetLang);
   }
 
   function withParam(base, k, v) {
@@ -173,6 +170,7 @@
     const d = e.data;
     if (!d || !d.__subflow || d.dir !== 'content') return;
     if (d.type === 'requestCaptions') {
+      captionRequest = d;
       provideCaptions();
     }
   });

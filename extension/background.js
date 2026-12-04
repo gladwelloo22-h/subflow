@@ -4,6 +4,8 @@
  * 翻译在后台做，内容脚本只管渲染，所以播放时不会卡。
  */
 
+importScripts('languages.js');
+
 const CACHE_KEY = 'subflow_tc_v1';
 const CACHE_MAX = 6000;
 
@@ -69,15 +71,10 @@ const AI_DEFAULTS = {
 };
 
 const LANG_NAMES = {
-  en: 'English',
-  zh: 'Chinese',
-  ja: 'Japanese',
-  ko: 'Korean',
-  fr: 'French',
-  de: 'German',
-  es: 'Spanish',
-  ru: 'Russian',
-  auto: 'the detected source language'
+  en: 'English', 'zh-CN': 'Simplified Chinese', 'zh-TW': 'Traditional Chinese',
+  ja: 'Japanese', ko: 'Korean', fr: 'French', de: 'German', es: 'Spanish',
+  ru: 'Russian', pt: 'Portuguese', it: 'Italian', ar: 'Arabic', hi: 'Hindi',
+  th: 'Thai', vi: 'Vietnamese', id: 'Indonesian', auto: 'the detected source language'
 };
 
 async function getAiConfig() {
@@ -301,7 +298,7 @@ async function biliJson(url) {
   return res.json();
 }
 
-async function bilibiliCaptions(bvid, pageNumber) {
+async function bilibiliCaptions(bvid, pageNumber, sourceLang, targetLang) {
   const viewUrl = new URL('https://api.bilibili.com/x/web-interface/view');
   viewUrl.searchParams.set('bvid', bvid);
   const view = await biliJson(viewUrl.toString());
@@ -320,11 +317,7 @@ async function bilibiliCaptions(bvid, pageNumber) {
   const tracks = (player.data && player.data.subtitle && player.data.subtitle.subtitles) || [];
   if (!tracks.length) throw new Error('B站未返回字幕，请先登录 B站账号');
 
-  // 英文字幕优先；没有英文时取第一条非中文字幕；再不行用中文
-  const track =
-    tracks.find((t) => /^en[-_]/i.test(t.lan || '')) ||
-    tracks.find((t) => !/^zh|^ai-zh/i.test(t.lan || '')) ||
-    tracks[0];
+  const track = globalThis.SubFlowLangs.pickTrack(tracks, sourceLang, targetLang);
   if (!track || !track.subtitle_url) throw new Error('B站字幕地址为空');
   const subUrl = track.subtitle_url.indexOf('//') === 0 ? 'https:' + track.subtitle_url : track.subtitle_url;
   const sub = await biliJson(subUrl);
@@ -362,7 +355,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === 'bilibiliCaptions') {
-    bilibiliCaptions(msg.bvid, msg.p || 1)
+    bilibiliCaptions(msg.bvid, msg.p || 1, msg.sourceLang, msg.targetLang)
       .then((result) => sendResponse({ ok: true, result }))
       .catch((e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
     return true;

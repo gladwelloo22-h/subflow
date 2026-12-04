@@ -11,7 +11,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white" alt="Chrome MV3">
   <img src="https://img.shields.io/badge/Edge-supported-0078D7?logo=microsoftedge&logoColor=white" alt="Edge">
-  <img src="https://img.shields.io/badge/version-1.2.0-blue" alt="Version">
+  <img src="https://img.shields.io/badge/version-1.3.0-blue" alt="Version">
 </p>
 
 ---
@@ -33,10 +33,12 @@
 ## 功能
 
 - **YouTube 深度适配**：支持官方字幕和自动生成字幕（ASR）
+- **B站字幕适配**：读取 B站播放器字幕接口，需先在 B站登录
+- **AI 翻译引擎**：兼容 OpenAI 格式，可接 DeepSeek、通义千问、智谱 GLM 等国内服务
 - **智能合并自动字幕**：把无标点的碎片字幕拼成整句再翻译，译文质量更好
 - **中英双语排版**：强制纵向分行，不会再挤在同一行
 - **字体与排版自定义**：中英文各 8 个预设字体，可独立调整字号、顺序、对齐、行距和行高
-- **免费翻译引擎**：Google 翻译 + MyMemory 自动兜底
+- **多种翻译引擎**：Google 翻译、MyMemory、AI 翻译（OpenAI 兼容）
 - **本地缓存**：最多保存 6000 条翻译，重复观看无需重新翻译
 - **通用网页视频**：支持页面已有的 `<track>` 字幕，也可手动载入 `.srt` / `.vtt`
 - **全屏兼容**：全屏播放时字幕仍正常显示
@@ -46,7 +48,7 @@
 
 ### 方式一：下载安装包
 
-1. 前往 [Releases](../../releases) 下载最新的 `SubFlow-v1.2.0.zip`
+1. 前往 [Releases](../../releases) 下载最新的 `SubFlow-v1.3.0.zip`
 2. 解压到固定目录，例如 `D:\Apps\subflow-extension`
 3. 打开 Chrome 的 `chrome://extensions`，或 Edge 的 `edge://extensions`
 4. 开启右上角的「开发者模式」
@@ -76,6 +78,30 @@ cd subflow
    - 切换翻译引擎
    - 手动载入 `.srt` / `.vtt` 字幕文件
 4. 点击「更多设置」，可以调整字体、字号、颜色、顺序、对齐和间距
+
+### 国内网络：配置 AI 翻译
+
+Google 翻译在中国大陆直连通常不可用，国内网络建议使用 AI 翻译：
+
+1. 在设置页把「翻译引擎」切换为 **AI 翻译**
+2. 填写 **AI Base URL**，DeepSeek 默认是 `https://api.deepseek.com`
+3. 填写 **API Key**
+4. 填写 **模型名**，DeepSeek 默认是 `deepseek-flash`
+5. 点「测试连接」，看到中文测试结果即表示可用
+
+接口兼容 OpenAI 格式，因此也可以填写通义千问、智谱 GLM 等平台的兼容地址和模型名。
+
+> API Key 只保存在本机浏览器的 `chrome.storage.local` 中，不会写入 GitHub，也不会跨设备同步。AI 翻译按平台资费计费，字幕内容会发送到你配置的服务商。
+
+### B站使用
+
+B站字幕需要登录账号：
+
+1. 先在浏览器登录 B站
+2. 打开带英文字幕或 AI 字幕的视频
+3. SubFlow 会自动读取字幕轨并翻译
+
+如果 B站没有返回字幕，可能是未登录、该视频没有字幕，或账号触发了平台风控。
 
 ### 没有字幕的视频怎么办？
 
@@ -111,6 +137,8 @@ git pull
 - `chrome.storage.sync` 同步设置
 - `chrome.storage.local` 保存翻译缓存
 - Google Translate / MyMemory 免费接口
+- OpenAI 兼容 AI 接口（DeepSeek 等）
+- B站播放器字幕接口
 
 ## 项目结构
 
@@ -132,16 +160,21 @@ subflow/
 
 - 不处理完全没有字幕的视频（需要语音识别）
 - Netflix 等有 DRM 保护的站点无法抓取字幕轨
+- B站字幕需要登录，且受平台风控和字幕 availability 影响
+- Google 翻译在中国大陆直连通常不可用，国内网络建议使用 AI 翻译
 - 免费翻译接口有频率限制，长视频首次打开可能需要等十几秒才能全部翻译完
+- AI 翻译按平台资费计费，字幕内容会发送到对应服务商
 - 字体是否生效取决于本机是否安装对应字体，未安装时会自动回退
 
 ## Roadmap
 
 - [x] YouTube 官方字幕与自动字幕
+- [x] B站字幕接口适配（需登录）
+- [x] OpenAI 兼容 AI 翻译引擎
 - [x] 播放前预翻译与本地缓存
 - [x] 中英分别设置字体、字号、顺序、对齐、行距
 - [x] 强制纵向分行，修复中英同行问题
-- [ ] 接入大模型翻译（自带 API Key）
+- [ ] 百度 / 腾讯等官方翻译 API
 - [ ] Whisper 语音识别兜底，处理无字幕视频
 - [ ] 发布到 Chrome Web Store，支持自动更新
 

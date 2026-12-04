@@ -24,6 +24,14 @@ const DEFAULTS = {
 
 let settings = Object.assign({}, DEFAULTS);
 
+const AI_DEFAULTS = {
+  baseUrl: 'https://api.deepseek.com',
+  apiKey: '',
+  model: 'deepseek-flash'
+};
+let aiConfig = Object.assign({}, AI_DEFAULTS);
+let aiSaveTimer = null;
+
 const FORMAT = {
   fontScale: (v) => Number(v).toFixed(2) + '×',
   bottomOffset: (v) => Math.round(v * 100) + '%',
@@ -36,6 +44,35 @@ const FORMAT = {
 
 function save() {
   chrome.storage.sync.set({ settings });
+}
+
+function saveAi() {
+  clearTimeout(aiSaveTimer);
+  aiSaveTimer = setTimeout(() => {
+    chrome.storage.local.set({ subflow_ai: aiConfig });
+  }, 300);
+}
+
+function updateAiVisibility() {
+  const box = document.getElementById('aiSettings');
+  if (box) box.hidden = settings.engine !== 'ai';
+}
+
+function bindAi() {
+  const map = [
+    ['aiBaseUrl', 'baseUrl'],
+    ['aiApiKey', 'apiKey'],
+    ['aiModel', 'model']
+  ];
+  map.forEach(([id, key]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.value = aiConfig[key] || '';
+    el.addEventListener('input', () => {
+      aiConfig[key] = el.value.trim();
+      saveAi();
+    });
+  });
 }
 
 function safeFont(value, fallback) {
@@ -100,6 +137,7 @@ function bind() {
       else settings[k] = el.value;
       refreshLabels();
       save();
+      if (k === 'engine') updateAiVisibility();
     };
     el.addEventListener(isCheck || el.tagName === 'SELECT' ? 'change' : 'input', handler);
   });
@@ -116,9 +154,13 @@ async function loadCacheSize() {
 
 async function init() {
   const v = await chrome.storage.sync.get('settings');
+  const ai = await chrome.storage.local.get('subflow_ai');
   settings = Object.assign({}, DEFAULTS, (v && v.settings) || {});
+  aiConfig = Object.assign({}, AI_DEFAULTS, (ai && ai.subflow_ai) || {});
   bind();
+  bindAi();
   refreshLabels();
+  updateAiVisibility();
   loadCacheSize();
 
   document.getElementById('clearCache').addEventListener('click', async () => {
@@ -127,6 +169,25 @@ async function init() {
     const s = document.getElementById('saved');
     s.classList.add('on');
     setTimeout(() => s.classList.remove('on'), 1600);
+  });
+
+  document.getElementById('testAi').addEventListener('click', async () => {
+    const el = document.getElementById('aiTestResult');
+    el.className = 'ai-result';
+    el.textContent = '测试中…';
+    try {
+      const r = await chrome.runtime.sendMessage({ type: 'testAi' });
+      if (r && r.ok) {
+        el.className = 'ai-result ok';
+        el.textContent = '连接成功：' + r.result;
+      } else {
+        el.className = 'ai-result err';
+        el.textContent = '失败：' + ((r && r.error) || '未知错误');
+      }
+    } catch (e) {
+      el.className = 'ai-result err';
+      el.textContent = '失败：' + String((e && e.message) || e);
+    }
   });
 }
 

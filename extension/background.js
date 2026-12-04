@@ -60,6 +60,111 @@ function decodeEntities(s) {
     .replace(/&amp;/g, '&');
 }
 
+/* ------------------------------ AI 翻译（OpenAI 兼容） ------------------------------ */
+
+const AI_DEFAULTS = {
+  baseUrl: 'https://api.deepseek.com',
+  apiKey: '',
+  model: 'deepseek-flash'
+};
+
+const LANG_NAMES = {
+  en: 'English',
+  zh: 'Chinese',
+  ja: 'Japanese',
+  ko: 'Korean',
+  fr: 'French',
+  de: 'German',
+  es: 'Spanish',
+  ru: 'Russian',
+  auto: 'the detected source language'
+};
+
+async function getAiConfig() {
+  const raw = await chrome.storage.local.get('subflow_ai');
+  return Object.assign({}, AI_DEFAULTS, raw.subflow_ai || {});
+}
+
+function aiEndpoint(baseUrl) {
+  let base = String(baseUrl || '').trim().replace(/\/+$/, '');
+  if (!base) base = AI_DEFAULTS.baseUrl;
+  if (/\/chat\/completions$/i.test(base)) return base;
+  return base + '/chat/completions';
+}
+
+class AiFormatError extends Error {}
+
+function parseAiArray(content) {
+  let s = String(content || '').trim();
+  s = s.replace(/^```(?:json)?/i, '').replace(/```$/,'').trim();
+  try {
+    const data = JSON.parse(s);
+    if (Array.isArray(data) && data.every((x) => typeof x === 'string')) return data;
+  } catch (e) {
+    /* 尝试截取数组 */
+  }
+  const a = s.indexOf('[');
+  const b = s.lastIndexOf(']');
+  if (a !== -1 && b > a) {
+    try {
+      const data = JSON.parse(s.slice(a, b + 1));
+      if (Array.isArray(data) && data.every((x) => typeof x === 'string')) return data;
+    } catch (e) {
+      /* 忽略 */
+    }
+  }
+  throw new AiFormatError('AI 返回格式不是字符串数组');
+}
+
+async function aiRequest(texts, sl, tl, cfg) {
+  if (!cfg.apiKey) throw new Error('请先在设置页填写 AI API Key');
+  const src = LANG_NAMES[sl] || sl;
+  const dst = LANG_NAMES[tl] || tl;
+  const system =
+    'You are a professional subtitle translator. Translate each line from ' + src + ' to ' + dst + '. ' +
+    'Return ONLY a valid JSON array of strings, with the same length and order as the input. ' +
+    'Use natural, concise subtitle wording. Do not explain, do not add line breaks.';
+  const res = await fetch(aiEndpoint(cfg.baseUrl), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + cfg.apiKey
+    },
+    body: JSON.stringify({
+      model: cfg.model,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: JSON.stringify(texts) }
+      ],
+      temperature: 0.2,
+      stream: false
+    })
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error('AI http ' + res.status + (body ? ' ' + body.slice(0, 180) : ''));
+  }
+  const data = await res.json();
+  const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+  if (!content) throw new Error('AI 返回内容为空');
+  const arr = parseAiArray(content);
+  if (arr.length !== texts.length) throw new AiFormatError('AI 返回条数不匹配');
+  return arr;
+}
+
+async function aiTranslate(texts, sl, tl) {
+  const cfg = await getAiConfig();
+  try {
+    return await aiRequest(texts, sl, tl, cfg);
+  } catch (e) {
+    // 只在“返回格式不对”时逐条重试；网络/鉴权错误直接抛出，避免重复计费
+    if (!(e instanceof AiFormatError) || texts.length === 1) throw e;
+    const out = [];
+    for (const t of texts) out.push((await aiRequest([t], sl, tl, cfg))[0]);
+    return out;
+  }
+}
+
 /** Google 批量接口（translate_a/t） */
 async function googleBatch(texts, sl, tl) {
   const u = new URL('https://translate.googleapis.com/translate_a/t');
@@ -132,11 +237,14 @@ async function mymemoryTranslate(texts, sl, tl) {
 
 const ENGINES = {
   google: googleTranslate,
-  mymemory: mymemoryTranslate
+  mymemory: mymemoryTranslate,
+  ai: aiTranslate
 };
 
 async function runEngine(engine, texts, sl, tl) {
-  // 首选引擎失败时自动降级到另一个
+  // 用户选择 AI 时只走 AI，避免把字幕内容意外发送给第三方免费引擎
+  if (engine === 'ai') return aiTranslate(texts, sl, tl);
+  // 免费引擎之间自动降级
   const order = engine === 'mymemory' ? ['mymemory', 'google'] : ['google', 'mymemory'];
   let lastErr = null;
   for (const name of order) {
@@ -153,7 +261,11 @@ async function runEngine(engine, texts, sl, tl) {
 
 async function translateBatch(texts, sl, tl, engine) {
   const cache = await getCache();
-  const tag = engine === 'mymemory' ? 'm' : 'g';
+  let tag = engine === 'mymemory' ? 'm' : 'g';
+  if (engine === 'ai') {
+    const cfg = await getAiConfig();
+    tag = 'a:' + cfg.model + ':' + cfg.baseUrl;
+  }
   const keyOf = (t) => `${sl}|${tl}|${tag}|${t}`;
 
   const out = new Array(texts.length);
@@ -181,6 +293,57 @@ async function translateBatch(texts, sl, tl, engine) {
   return out;
 }
 
+/* ------------------------------ B站字幕 ------------------------------ */
+
+async function biliJson(url) {
+  const res = await fetch(url, { credentials: 'include' });
+  if (!res.ok) throw new Error('B站 http ' + res.status);
+  return res.json();
+}
+
+async function bilibiliCaptions(bvid, pageNumber) {
+  const viewUrl = new URL('https://api.bilibili.com/x/web-interface/view');
+  viewUrl.searchParams.set('bvid', bvid);
+  const view = await biliJson(viewUrl.toString());
+  if (view.code !== 0 || !view.data) throw new Error('B站视频信息获取失败');
+  const pages = Array.isArray(view.data.pages) ? view.data.pages : [];
+  const page = pages.find((p) => Number(p.page) === Number(pageNumber)) || pages[0];
+  const cid = page && page.cid;
+  if (!cid) throw new Error('B站 cid 获取失败');
+
+  const playerUrl = new URL('https://api.bilibili.com/x/player/v2');
+  playerUrl.searchParams.set('bvid', bvid);
+  playerUrl.searchParams.set('aid', view.data.aid);
+  playerUrl.searchParams.set('cid', cid);
+  const player = await biliJson(playerUrl.toString());
+  if (player.code !== 0) throw new Error('B站播放器信息获取失败');
+  const tracks = (player.data && player.data.subtitle && player.data.subtitle.subtitles) || [];
+  if (!tracks.length) throw new Error('B站未返回字幕，请先登录 B站账号');
+
+  // 英文字幕优先；没有英文时取第一条非中文字幕；再不行用中文
+  const track =
+    tracks.find((t) => /^en[-_]/i.test(t.lan || '')) ||
+    tracks.find((t) => !/^zh|^ai-zh/i.test(t.lan || '')) ||
+    tracks[0];
+  if (!track || !track.subtitle_url) throw new Error('B站字幕地址为空');
+  const subUrl = track.subtitle_url.indexOf('//') === 0 ? 'https:' + track.subtitle_url : track.subtitle_url;
+  const sub = await biliJson(subUrl);
+  const cues = (sub.body || [])
+    .map((x) => ({
+      start: Number(x.from) || 0,
+      end: Number(x.to) || 0,
+      en: String(x.content || '')
+    }))
+    .filter((c) => c.en);
+  if (!cues.length) throw new Error('B站字幕内容为空');
+  return {
+    cues,
+    lang: track.lan || '',
+    label: track.lan_doc || track.lan || 'B站字幕',
+    asr: /^ai-/i.test(track.lan || '')
+  };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || typeof msg !== 'object') return false;
 
@@ -188,6 +351,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     translateBatch(msg.texts || [], msg.sl || 'en', msg.tl || 'zh-CN', msg.engine || 'google')
       .then((results) => sendResponse({ results }))
       .catch((e) => sendResponse({ error: String((e && e.message) || e) }));
+    return true;
+  }
+
+  if (msg.type === 'testAi') {
+    aiTranslate(['Hello, this is a connection test.'], 'en', 'zh-CN')
+      .then((results) => sendResponse({ ok: true, result: results[0] }))
+      .catch((e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
+    return true;
+  }
+
+  if (msg.type === 'bilibiliCaptions') {
+    bilibiliCaptions(msg.bvid, msg.p || 1)
+      .then((result) => sendResponse({ ok: true, result }))
+      .catch((e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
     return true;
   }
 

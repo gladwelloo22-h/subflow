@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SubFlow 双语字幕",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "看英文视频时自动叠加中英双语字幕。抓取页面已有的英文字幕轨，批量预翻译并本地缓存，播放零延迟。",
   "permissions": ["storage", "activeTab"],
   "host_permissions": ["<all_urls>"],

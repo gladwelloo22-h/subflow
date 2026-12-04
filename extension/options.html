@@ -26,12 +26,16 @@
   .name { color: #dfe4ec; }
   .desc { color: #7b8494; font-size: 12px; margin-top: 2px; }
   input[type=range] { width: 180px; accent-color: #4f8ef7; }
-  input[type=text] {
+  input[type=text], input[type=password] {
     width: 250px; padding: 7px 10px; border-radius: 7px;
     background: #22252c; color: #e8ecf1; border: 1px solid rgba(255,255,255,.12);
     font: 12px/1.4 "Segoe UI", "Microsoft YaHei", sans-serif;
   }
-  input[type=text]:focus { outline: none; border-color: #4f8ef7; }
+  input[type=text]:focus, input[type=password]:focus { outline: none; border-color: #4f8ef7; }
+  #aiSettings { border-top: 1px solid rgba(255,255,255,.07); margin-top: 4px; padding-top: 4px; }
+  .ai-result { font-size: 12px; color: #8b94a3; max-width: 250px; word-break: break-all; }
+  .ai-result.ok { color: #58c174; }
+  .ai-result.err { color: #ef6a6a; }
   .preview {
     margin: 12px 0 4px; padding: 26px 16px; border-radius: 10px;
     background: linear-gradient(135deg, #263445, #10151d 70%);
@@ -228,11 +232,45 @@
   <section>
     <h2>翻译</h2>
     <div class="row">
-      <div><div class="name">翻译引擎</div><div class="desc">首选失败时自动降级到另一个</div></div>
+      <div><div class="name">翻译引擎</div><div class="desc">国内网络建议选 AI；免费引擎失败时会互相降级</div></div>
       <select data-k="engine">
-        <option value="google">Google 翻译（免费，推荐）</option>
+        <option value="google">Google 翻译（免费，国内不稳定）</option>
         <option value="mymemory">MyMemory（免费，有每日额度）</option>
+        <option value="ai">AI 翻译（OpenAI 兼容，推荐）</option>
       </select>
+    </div>
+    <div id="aiSettings" hidden>
+      <div class="row">
+        <div>
+          <div class="name">AI Base URL</div>
+          <div class="desc">DeepSeek 填 https://api.deepseek.com；其他服务填兼容地址</div>
+        </div>
+        <input type="text" id="aiBaseUrl" spellcheck="false" placeholder="https://api.deepseek.com">
+      </div>
+      <div class="row">
+        <div>
+          <div class="name">API Key</div>
+          <div class="desc">只保存在本机浏览器，不会上传 GitHub 或同步到其他电脑</div>
+        </div>
+        <input type="password" id="aiApiKey" autocomplete="off" placeholder="sk-...">
+      </div>
+      <div class="row">
+        <div>
+          <div class="name">模型名</div>
+          <div class="desc">DeepSeek 默认 deepseek-flash；其他服务按平台文档填写</div>
+        </div>
+        <input type="text" id="aiModel" spellcheck="false" placeholder="deepseek-flash">
+      </div>
+      <div class="row">
+        <div><div class="name">测试连接</div><div class="desc">发送一句测试文本，确认接口和 Key 可用</div></div>
+        <div class="ctl">
+          <span class="ai-result" id="aiTestResult"></span>
+          <button class="btn" id="testAi">测试连接</button>
+        </div>
+      </div>
+      <div class="note">
+        兼容 DeepSeek、通义千问、智谱 GLM、OpenAI 等 OpenAI 格式接口。AI 翻译按平台资费计费，字幕内容会发送到你配置的服务商。
+      </div>
     </div>
     <div class="row">
       <div><div class="name">源语言</div><div class="desc">视频字幕的语言</div></div>

@@ -32,6 +32,7 @@
   };
 
   const IS_YT = /(^|\.)youtube\.com$/.test(location.hostname);
+  const IS_BILI = /(^|\.)bilibili\.com$/.test(location.hostname);
 
   let settings = Object.assign({}, DEFAULTS);
   let video = null;
@@ -312,7 +313,11 @@
     const noNeed =
       settings.targetLang.toLowerCase().indexOf('zh') === 0 && /^zh/i.test(meta.lang || '');
     if (noNeed) {
-      cues.forEach((c) => (c.zh = c.en));
+      // 源字幕已经是中文：只显示一行，使用中文字体，避免中英两行重复
+      cues.forEach((c) => {
+        c.zh = c.en;
+        c.en = '';
+      });
       stats.total = cues.length;
       stats.done = cues.length;
       updateToast(true);
@@ -328,6 +333,13 @@
       const m = location.search.match(/[?&]v=([^&]+)/);
       if (m) return 'yt:' + m[1];
     }
+    if (IS_BILI) {
+      const m = location.pathname.match(/\/video\/(BV[\w]+)/i);
+      if (m) {
+        const p = new URLSearchParams(location.search).get('p') || '1';
+        return 'bili:' + m[1] + ':p' + p;
+      }
+    }
     if (!video) return '';
     return 'src:' + (video.currentSrc || video.src || location.pathname);
   }
@@ -338,6 +350,24 @@
     } catch (e) {
       /* 忽略 */
     }
+  }
+
+  function requestBilibiliCaptions() {
+    const m = location.pathname.match(/\/video\/(BV[\w]+)/i);
+    if (!m) {
+      toast('SubFlow · 未识别到 B站视频编号');
+      return;
+    }
+    const p = parseInt(new URLSearchParams(location.search).get('p') || '1', 10);
+    chrome.runtime.sendMessage({ type: 'bilibiliCaptions', bvid: m[1], p }, (resp) => {
+      if (chrome.runtime.lastError || !resp || !resp.ok || !resp.result) {
+        const reason = resp && resp.error ? resp.error : '请求失败';
+        toast('SubFlow · ' + reason);
+        return;
+      }
+      const r = resp.result;
+      loadCues(r.cues, { lang: r.lang, label: r.label, asr: r.asr });
+    });
   }
 
   /** 通用兜底：从 <video> 的 textTracks 里读已挂载的字幕 */
@@ -370,7 +400,11 @@
       requestYouTubeCaptions();
       return;
     }
-    // 非 YouTube：先看有没有现成 textTrack，稍后再试一次（有些站点是异步挂载的）
+    if (IS_BILI) {
+      requestBilibiliCaptions();
+      return;
+    }
+    // 其他站点：先看有没有现成 textTrack，稍后再试一次（有些站点是异步挂载的）
     if (!tryTextTracks()) {
       setTimeout(() => {
         if (loadedKey === key && !cues.length) {

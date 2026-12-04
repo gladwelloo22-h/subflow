@@ -73,6 +73,22 @@ function bindAi() {
       saveAi();
     });
   });
+
+  const presetBox = document.getElementById('aiPresets');
+  if (presetBox) {
+    presetBox.querySelectorAll('button[data-base]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const baseUrl = document.getElementById('aiBaseUrl');
+        const model = document.getElementById('aiModel');
+        if (!baseUrl || !model) return;
+        aiConfig.baseUrl = btn.dataset.base;
+        aiConfig.model = btn.dataset.model;
+        baseUrl.value = aiConfig.baseUrl;
+        model.value = aiConfig.model;
+        saveAi();
+      });
+    });
+  }
 }
 
 function safeFont(value, fallback) {

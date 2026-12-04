@@ -242,8 +242,22 @@
     <div id="aiSettings" hidden>
       <div class="row">
         <div>
+          <div class="name">服务商快捷填入</div>
+          <div class="desc">一键填入 Base URL 和模型名，API Key 仍需自己填写</div>
+        </div>
+        <div class="ctl" id="aiPresets" style="flex-wrap: wrap; gap: 6px;">
+          <button class="btn" data-base="https://api.deepseek.com" data-model="deepseek-flash">DeepSeek</button>
+          <button class="btn" data-base="https://open.bigmodel.cn/api/paas/v4/" data-model="glm-4.7-flash">智谱 GLM</button>
+          <button class="btn" data-base="https://dashscope.aliyuncs.com/compatible-mode/v1/" data-model="qwen-plus">通义千问</button>
+          <button class="btn" data-base="https://api.moonshot.cn/v1" data-model="kimi-k2.5">Kimi</button>
+          <button class="btn" data-base="https://api.siliconflow.cn/v1" data-model="Qwen/Qwen3-8B">硅基流动</button>
+          <button class="btn" data-base="https://generativelanguage.googleapis.com/v1beta/openai/" data-model="gemini-3.8-flash">Gemini</button>
+        </div>
+      </div>
+      <div class="row">
+        <div>
           <div class="name">AI Base URL</div>
-          <div class="desc">DeepSeek 填 https://api.deepseek.com；其他服务填兼容地址</div>
+          <div class="desc">点击上方服务商可自动填入；也可手动修改</div>
         </div>
         <input type="text" id="aiBaseUrl" spellcheck="false" placeholder="https://api.deepseek.com">
       </div>
@@ -257,7 +271,7 @@
       <div class="row">
         <div>
           <div class="name">模型名</div>
-          <div class="desc">DeepSeek 默认 deepseek-flash；其他服务按平台文档填写</div>
+          <div class="desc">以各平台模型列表为准，快捷按钮填入的是通用推荐值</div>
         </div>
         <input type="text" id="aiModel" spellcheck="false" placeholder="deepseek-flash">
       </div>
